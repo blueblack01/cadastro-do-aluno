@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cadastro de Alunos</title>
+  <!-- Liga o arquivo de estilos a esta página. -->
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="container">
+    <!-- ================================================== -->
+    <!-- CABEÇALHO — título e descrição do que a página faz. -->
+    <!-- ================================================== -->
+    <h1>Cadastro de Alunos</h1>
+    <p>Cadastre, busque, edite e exclua alunos. Os dados ficam guardados num banco de dados SQLite, no servidor.</p>
+
+    <!-- Mensagem de confirmação ou de erro. O JavaScript escreve o texto aqui. -->
+    <p id="mensagem" class="mensagem" aria-live="polite"></p>
+
+    <!-- ================================================== -->
+    <!-- ACESSO DO ADMINISTRADOR — login de verdade: a senha -->
+    <!-- é conferida no servidor contra o hash guardado no   -->
+    <!-- banco, e a sessão vai num cookie httpOnly.          -->
+    <!-- ================================================== -->
+    <section class="painel-administrador">
+      <h2>Acesso do administrador</h2>
+      <!-- Primeiro acesso: ainda não existe administrador. O dono
+           cria o primeiro aqui, com usuário e senha escolhidos
+           por ele — não existe senha padrão neste sistema. -->
+      <div id="area-configurar-administrador" hidden>
+        <p><strong>Primeiro acesso:</strong> ainda não existe administrador. Crie o seu agora, com o usuário e a senha que você escolher (a senha fica guardada no banco como hash).</p>
+        <label for="usuario-novo-administrador">Usuário do administrador</label>
+        <input type="text" id="usuario-novo-administrador" placeholder="Ex.: admin" autocomplete="username">
+        <label for="senha-novo-administrador">Senha (mínimo 12 caracteres)</label>
+        <input type="password" id="senha-novo-administrador" placeholder="Escolha uma senha" autocomplete="new-password">
+        <label for="confirmacao-senha-administrador">Repita a senha</label>
+        <input type="password" id="confirmacao-senha-administrador" placeholder="Repita a senha escolhida" autocomplete="new-password">
+        <button type="button" id="botao-criar-administrador">Criar administrador</button>
+      </div>
+      <!-- Começa escondida: quem decide qual área aparece é a
+           resposta de /api/sessao. Sem o hidden inicial, o login
+           "piscava" na tela no primeiro acesso, antes de a
+           página saber que ainda não existe administrador. -->
+      <div id="area-login-administrador" hidden>
+        <label for="usuario-administrador">Usuário</label>
+        <input type="text" id="usuario-administrador" placeholder="Usuário do administrador" autocomplete="username">
+        <label for="senha-administrador">Senha</label>
+        <input type="password" id="senha-administrador" placeholder="Senha do administrador" autocomplete="current-password">
+        <button type="button" id="botao-entrar-administrador">Entrar como administrador</button>
+      </div>
+      <div id="area-administrador-logado" hidden>
+        <p>Você está no <strong>modo administrador</strong>: pode editar, excluir, ver as estatísticas e exportar a lista.</p>
+        <button type="button" id="botao-sair-administrador">Sair do modo administrador</button>
+      </div>
+    </section>
+
+    <!-- ================================================== -->
+    <!-- ESTATÍSTICAS — visíveis só no modo administrador.   -->
+    <!-- ================================================== -->
+    <section id="painel-estatisticas" class="painel-estatisticas" hidden>
+      <h2>Estatísticas</h2>
+      <p>Total de alunos: <strong id="estatistica-total">0</strong></p>
+      <p>Ativos: <strong id="estatistica-ativos">0</strong> · Inativos: <strong id="estatistica-inativos">0</strong></p>
+      <ul id="estatistica-por-curso"></ul>
+    </section>
+
+    <!-- ================================================== -->
+    <!-- FORMULÁRIO — cadastro de um aluno novo e edição de -->
+    <!-- um aluno já cadastrado.                            -->
+    <!-- ================================================== -->
+    <form id="formulario-aluno">
+      <!-- Guarda o id do aluno em edição. Vazio significa "novo cadastro". -->
+      <input type="hidden" id="id-aluno">
+
+      <label for="nome">Nome completo</label>
+      <input type="text" id="nome" placeholder="Ex.: Ana Silva" required>
+
+      <label for="email">E-mail</label>
+      <input type="email" id="email" placeholder="Ex.: ana@email.com" required>
+
+      <label for="telefone">Telefone (opcional)</label>
+      <input type="tel" id="telefone" placeholder="Ex.: 11987654321">
+
+      <label for="data-nascimento">Data de nascimento (opcional)</label>
+      <input type="date" id="data-nascimento">
+
+      <label for="curso">Curso</label>
+      <select id="curso" required></select>
+
+      <!-- Aparece só quando o curso escolhido é "Outro". -->
+      <div id="grupo-curso-outro" hidden>
+        <label for="curso-outro">Qual curso?</label>
+        <input type="text" id="curso-outro" placeholder="Digite o nome do curso">
+      </div>
+
+      <label for="turno">Turno</label>
+      <select id="turno">
+        <option value="Manhã">Manhã</option>
+        <option value="Tarde">Tarde</option>
+        <option value="Noite">Noite</option>
+      </select>
+
+      <label for="status">Status</label>
+      <select id="status">
+        <option value="Ativo">Ativo</option>
+        <option value="Inativo">Inativo</option>
+      </select>
+
+      <label for="observacoes">Observações (opcional, até 200 caracteres)</label>
+      <textarea id="observacoes" maxlength="200" rows="3"></textarea>
+
+      <div class="botoes">
+        <button type="submit" id="botao-salvar">Salvar aluno</button>
+        <button type="button" id="botao-cancelar">Limpar</button>
+      </div>
+    </form>
+
+    <!-- ================================================== -->
+    <!-- BUSCA E FILTROS — filtram a tabela em tempo real.   -->
+    <!-- ================================================== -->
+    <label for="busca">Buscar por nome</label>
+    <input type="search" id="busca" placeholder="Digite o nome do aluno">
+
+    <div class="barra-filtros">
+      <div>
+        <label for="filtro-curso">Filtrar por curso</label>
+        <select id="filtro-curso"></select>
+      </div>
+      <div>
+        <label for="filtro-status">Filtrar por status</label>
+        <select id="filtro-status">
+          <option value="">Todos</option>
+          <option value="Ativo">Ativo</option>
+          <option value="Inativo">Inativo</option>
+        </select>
+      </div>
+      <div>
+        <label for="ordenacao">Ordenar por nome</label>
+        <select id="ordenacao">
+          <option value="az">Nome (A–Z)</option>
+          <option value="za">Nome (Z–A)</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Exportação em CSV: só no modo administrador. -->
+    <a id="botao-exportar-csv" class="botao-exportar" href="/api/exportar.csv" hidden>Exportar lista em CSV</a>
+
+    <!-- ================================================== -->
+    <!-- TABELA — lista os alunos cadastrados. No modo       -->
+    <!-- administrador, cada linha tem Editar e Excluir.     -->
+    <!-- O JavaScript cria as linhas desta tabela.           -->
+    <!-- ================================================== -->
+    <h2>Alunos cadastrados</h2>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Nome</th>
+          <th>Curso</th>
+          <th>Turno</th>
+          <th>Status</th>
+          <th>E-mail</th>
+          <th>Ações</th>
+        </tr>
+      </thead>
+      <!-- O JavaScript cria as linhas desta tabela. -->
+      <tbody id="lista-alunos"></tbody>
+    </table>
+
+    <p id="lista-vazia">Nenhum aluno cadastrado ainda.</p>
+  </main>
+
+  <!-- Liga o arquivo de JavaScript a esta página. -->
+  <script src="script.js"></script>
+</body>
+</html>

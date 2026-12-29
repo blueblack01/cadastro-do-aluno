@@ -1,0 +1,5 @@
+# O banco de dados local não é versionado (contém os dados e o hash da senha).
+alunos.db
+alunos.db-journal
+alunos.db-wal
+alunos.db-shm
